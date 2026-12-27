@@ -53,4 +53,6 @@ pub mod buffered_writes;
 
 pub mod audit_events;
 
+pub mod transfers;
+
 pub mod disks;

@@ -21,6 +21,12 @@ impl PlatformMutation {
         .await?)
     }
 
+    #[graphql(guard = "crate::http::auth::public_gate::LocalOwner")]
+    async fn clear_transfers(&self, ctx: &Context<'_>) -> Result<bool> {
+        ctx.data::<ServerState>()?.db.transfers_clear()?;
+        Ok(true)
+    }
+
     async fn refresh_volume_sizes(&self, ctx: &Context<'_>) -> Result<bool> {
         let state = ctx.data::<ServerState>()?;
         crate::http::auth::public_gate::require(ctx, &state.prefs, &[AccessFeature::Files])?;

@@ -13,6 +13,41 @@ impl Drop for Completion {
     }
 }
 
+/// A retry only counts what this run added.
+fn record(state: &CoreRuntime, run: &Run, started_at: &str) {
+    let Some(peer) = run.peers.first() else {
+        return;
+    };
+    let Some(download) = state
+        .downloads
+        .snapshot()
+        .into_iter()
+        .find(|download| download.id == run.download.id)
+    else {
+        return;
+    };
+    let done = (i64::from(download.done_files) - run.completed.len() as i64).max(0);
+    let failed = if download.failures.is_empty() {
+        i64::from(!download.error.is_empty())
+    } else {
+        download.failures.len() as i64
+    };
+    if done + failed == 0 {
+        return;
+    }
+    let size = download.downloaded_bytes - run.completed.values().sum::<i64>();
+    crate::features::services::transfers::record(
+        state,
+        crate::features::transfers::Direction::Received,
+        &peer.id,
+        &download.title,
+        done + failed,
+        failed,
+        size.max(0),
+        started_at,
+    );
+}
+
 pub(super) struct Worker {
     pub generation: String,
     pub job: JoinHandle<Result<()>>,
@@ -22,6 +57,7 @@ impl Worker {
     pub fn start(state: CoreRuntime, run: Run, sender: UnboundedSender<Finished>) -> Self {
         let generation = run.generation.clone();
         let (cancel, mut canceled) = watch::channel(false);
+        let started_at = plain_libs::utils::dbtime::now_iso();
         let job = tokio::spawn(async move {
             let _completion = Completion {
                 value: (run.download.id.clone(), run.generation.clone()),
@@ -51,9 +87,12 @@ impl Worker {
                     (result, Ok(())) => result,
                     (Ok(()), Err(error)) => Err(error),
                 };
-                state
+                if state
                     .downloads
-                    .finish(&run.download.id, &run.generation, result)?;
+                    .finish(&run.download.id, &run.generation, result)?
+                {
+                    record(&state, &run, &started_at);
+                }
             } else {
                 drained?;
             }

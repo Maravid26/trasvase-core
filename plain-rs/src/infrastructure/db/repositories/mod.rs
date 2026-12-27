@@ -4,6 +4,8 @@ mod app_file;
 pub mod audio_queue;
 #[cfg(feature = "library")]
 mod audit_event;
+#[cfg(feature = "library")]
+mod transfer;
 #[cfg(feature = "chat")]
 pub mod bookmark;
 #[cfg(feature = "sqlite_browse")]

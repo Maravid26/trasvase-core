@@ -6,6 +6,7 @@ use plain_libs::axum::{
     response::{IntoResponse, Response},
 };
 use plain_rs::features::services::files::archive_downloads::{self, Download, Error};
+use plain_rs::features::services::transfers;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -61,7 +62,11 @@ pub(crate) async fn dir(
             Err(status) => return status.into_response(),
         };
     super::managed_proxy::mark_forwarded(
-        response(archive_downloads::directory(&state, &params.id).await),
+        super::transfer_log::track(
+            &state,
+            response(archive_downloads::directory(&state, &params.id).await),
+            transfers::link_device(&state, &params.id, ""),
+        ),
         managed,
     )
 }
@@ -78,7 +83,11 @@ pub(crate) async fn files(
             Err(status) => return status.into_response(),
         };
     super::managed_proxy::mark_forwarded(
-        response(archive_downloads::files(&state, &params.id).await),
+        super::transfer_log::track(
+            &state,
+            response(archive_downloads::files(&state, &params.id).await),
+            transfers::link_device(&state, &params.id, ""),
+        ),
         managed,
     )
 }

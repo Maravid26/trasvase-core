@@ -431,9 +431,71 @@ async fn start_merge(
     let events = ctx
         .data_unchecked::<tokio::sync::broadcast::Sender<plain_rs::infrastructure::events::WsEvent>>()
         .clone();
+    let name = match &kind {
+        plain_rs::features::files::uploads::Kind::File { path, .. } => path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        plain_rs::features::files::uploads::Kind::AppFile { name }
+        | plain_rs::features::files::uploads::Kind::Resource { name, .. } => name.clone(),
+    };
+    // The first chunk marks when the upload began.
+    let began = tokio::fs::metadata(base.join(&id))
+        .await
+        .and_then(|directory| directory.created())
+        .unwrap_or_else(|_| std::time::SystemTime::now());
+    let results = events.subscribe();
+    let watched = (runtime.clone(), id.clone());
     let value = runtime
         .start(store, base, id, count, size, kind, events)
         .await
         .map_err(|error| plain_graphql::Error::from(error))?;
+    if value["status"] == "STARTED"
+        && let (Ok(state), Ok(device)) =
+            (ctx.data::<crate::server::ServerState>(), super::super::tasks::caller(ctx))
+    {
+        tokio::spawn(record_merge(state.clone(), device, name, began, watched, results));
+    }
     Ok(merge_task(&value))
 }
+
+async fn record_merge(
+    state: crate::server::ServerState,
+    device: String,
+    name: String,
+    began: std::time::SystemTime,
+    (runtime, id): (Arc<plain_rs::features::files::uploads::Runtime>, String),
+    mut results: tokio::sync::broadcast::Receiver<plain_rs::infrastructure::events::WsEvent>,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+    loop {
+        let status = runtime.status(&id);
+        let failed = match status["status"].as_str() {
+            Some("MERGING") => {
+                if matches!(results.recv().await, Err(RecvError::Closed)) {
+                    return;
+                }
+                continue;
+            }
+            Some("DONE") => 0,
+            Some("FAILED") => 1,
+            // Canceled by the sender.
+            _ => return,
+        };
+        plain_rs::features::services::transfers::record(
+            &state,
+            plain_rs::features::transfers::Direction::Received,
+            &device,
+            &name,
+            1,
+            failed,
+            status["mergedSize"].as_i64().unwrap_or_default(),
+            &plain_libs::utils::dbtime::iso_from_system_time(began),
+        );
+        return;
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../../../../tests/plain-server/unit/graphql/resolvers/files/operations/record_merge.rs"]
+mod record_merge_tests;

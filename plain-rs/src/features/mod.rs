@@ -66,3 +66,6 @@ pub mod access;
 
 #[cfg(feature = "library")]
 pub mod audit_events;
+
+#[cfg(feature = "library")]
+pub mod transfers;

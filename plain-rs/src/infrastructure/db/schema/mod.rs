@@ -44,6 +44,8 @@ mod share;
 #[cfg(feature = "library")]
 mod tag;
 #[cfg(feature = "library")]
+mod transfer;
+#[cfg(feature = "library")]
 mod trashed_sms;
 
 pub(crate) fn init(conn: &Connection) -> plain_libs::rusqlite::Result<()> {
@@ -88,6 +90,8 @@ pub(crate) fn init(conn: &Connection) -> plain_libs::rusqlite::Result<()> {
     notes::init(conn)?;
     #[cfg(feature = "library")]
     feeds::init(conn)?;
+    #[cfg(feature = "library")]
+    transfer::init(conn)?;
     #[cfg(feature = "library")]
     trashed_sms::init(conn)?;
     #[cfg(feature = "library")]
