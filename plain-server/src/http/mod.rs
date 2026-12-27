@@ -17,6 +17,9 @@ pub(crate) mod zip;
 pub(crate) mod upload;
 
 #[cfg(feature = "core")]
+mod transfer_log;
+
+#[cfg(feature = "core")]
 pub(crate) mod managed_proxy;
 
 #[cfg(feature = "core")]

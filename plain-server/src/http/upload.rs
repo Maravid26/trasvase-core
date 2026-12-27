@@ -23,6 +23,8 @@ use plain_libs::axum::{
 };
 use plain_libs::protocols::multipart::{Field, Multipart};
 use plain_rs::features::services::files::upload_chunks::MAX_UPLOAD_WRITE_BYTES;
+use plain_rs::features::services::transfers::Pending;
+use plain_rs::features::transfers::Direction;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use tokio::io::AsyncWriteExt;
@@ -240,6 +242,8 @@ pub(crate) async fn upload(State(state): State<ServerState>, request: Request) -
                     return plain(StatusCode::BAD_REQUEST, "dir or fileName is empty");
                 }
                 let content_type = field.content_type().unwrap_or_default().to_owned();
+                let size = current.size.max(0) as u64;
+                let pending = Pending::new(&state, Direction::Received, &client, &file_name);
                 if current.is_app_file {
                     if managed {
                         return plain(StatusCode::FORBIDDEN, AccessErrorCode::Forbidden.as_str());
@@ -253,7 +257,10 @@ pub(crate) async fn upload(State(state): State<ServerState>, request: Request) -
                     )
                     .await
                     {
-                        Ok(suffix) => saved = Some(suffix),
+                        Ok(suffix) => {
+                            pending.complete(size);
+                            saved = Some(suffix);
+                        }
                         Err(error) => return plain(StatusCode::BAD_REQUEST, error.to_string()),
                     }
                     continue;
@@ -338,6 +345,7 @@ pub(crate) async fn upload(State(state): State<ServerState>, request: Request) -
                         format!("Failed to move uploaded file into place: {error}"),
                     );
                 }
+                pending.complete(written);
                 state.file_platform.invalidate_mount_size(&destination);
                 let _ = state.events.send(plain_rs::infrastructure::events::WsEvent::volume_changed());
                 if let Err(error) = state

@@ -176,6 +176,10 @@ async fn multipart_regular_upload_streams_without_host_preserves_replacements_an
         multipart_upload(&core, "/upload", "", None, &key, info, b"invalid", false).await;
     assert_eq!(response.status(), 401);
     assert!(requests.try_recv().is_err());
+    let history = state.db.transfers(0, 10, &plain_libs::utils::dbtime::now_iso()).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!((history[0].device_name.as_str(), history[0].name.as_str()), ("upload fixture", "part.bin"));
+    assert_eq!((history[0].file_count, history[0].failed_count, history[0].size_bytes), (3, 1, 2 * data.len() as i64));
     core.shutdown().await;
 }
 

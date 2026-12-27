@@ -32,6 +32,20 @@ pub struct Event {
 }
 
 #[derive(SimpleObject, Clone, Debug)]
+pub struct Transfer {
+    pub id: ID,
+    pub direction: plain_rs::features::transfers::Direction,
+    /// Empty when the files left through a share link.
+    pub device_name: String,
+    pub name: String,
+    pub file_count: i32,
+    pub failed_count: i32,
+    pub size_bytes: plain_rs::infrastructure::types::Long,
+    pub created_at: Instant,
+    pub updated_at: Instant,
+}
+
+#[derive(SimpleObject, Clone, Debug)]
 pub struct DlnaRenderer {
     pub udn: String,
     pub name: String,

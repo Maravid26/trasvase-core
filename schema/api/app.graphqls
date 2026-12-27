@@ -141,6 +141,26 @@ type SessionEventData {
 	session: EventSession!
 }
 
+type Transfer {
+	id: ID!
+	direction: TransferDirection!
+	"""
+	Empty when the files left through a share link.
+	"""
+	deviceName: String!
+	name: String!
+	fileCount: Int!
+	failedCount: Int!
+	sizeBytes: Long!
+	createdAt: Instant!
+	updatedAt: Instant!
+}
+
+enum TransferDirection {
+	SENT
+	RECEIVED
+}
+
 type VolumeEventData {
 	volume: EventVolume!
 }
@@ -152,6 +172,7 @@ type VolumeFailedEventData {
 
 type Mutation {
 	clearAppCache: Boolean!
+	clearTransfers: Boolean!
 	formatDisk(id: ID!): Boolean!
 	refreshVolumeSizes: Boolean!
 	restartHttpServer(httpPort: Int, httpsPort: Int): HttpServerState!
@@ -164,4 +185,8 @@ type Query {
 	disks: [Disk!]!
 	events(query: String!, offset: Int!, limit: Int!): [Event!]!
 	httpServer: HttpServer!
+	"""
+	Files exchanged with other devices in the last 90 days, newest first.
+	"""
+	transfers(offset: Int!, limit: Int!): [Transfer!]!
 }

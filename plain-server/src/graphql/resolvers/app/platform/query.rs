@@ -51,6 +51,39 @@ impl PlatformQuery {
             .collect()
     }
 
+    /// Files exchanged with other devices in the last 90 days, newest first.
+    #[graphql(guard = "crate::http::auth::public_gate::LocalOwner")]
+    async fn transfers(
+        &self,
+        ctx: &Context<'_>,
+        offset: i32,
+        limit: i32,
+    ) -> Result<Vec<crate::graphql::resolvers::app::capability_types::Transfer>> {
+        use crate::graphql::resolvers::app::capability_types::Transfer;
+        ctx.data::<ServerState>()?
+            .db
+            .transfers(
+                i64::from(offset.max(0)),
+                i64::from(limit.max(0)),
+                &plain_libs::utils::dbtime::now_iso(),
+            )?
+            .into_iter()
+            .map(|row| {
+                Ok(Transfer {
+                    id: row.id.into(),
+                    direction: row.direction,
+                    device_name: row.device_name,
+                    name: row.name,
+                    file_count: i32::try_from(row.file_count)?,
+                    failed_count: i32::try_from(row.failed_count)?,
+                    size_bytes: Long(row.size_bytes),
+                    created_at: row.created_at.parse().map_err(plain_graphql::Error::from)?,
+                    updated_at: row.updated_at.parse().map_err(plain_graphql::Error::from)?,
+                })
+            })
+            .collect()
+    }
+
     async fn disks(&self, ctx: &Context<'_>) -> Result<Vec<Disk>> {
         require_capability(ctx, Capability::DiskManager).await?;
         let disks = tokio::task::spawn_blocking(plain_rs::infrastructure::platform::disks::list)

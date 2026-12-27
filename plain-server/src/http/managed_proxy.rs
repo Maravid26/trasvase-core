@@ -111,7 +111,7 @@ fn current(state: &ServerState, original: &SessionRow) -> Result<()> {
     Ok(())
 }
 
-fn caller_id(headers: &HeaderMap) -> &str {
+pub(super) fn caller_id(headers: &HeaderMap) -> &str {
     headers
         .get("c-id")
         .and_then(|value| value.to_str().ok())

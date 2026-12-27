@@ -12,7 +12,9 @@ use plain_libs::{
 use plain_rs::features::services::{
     files::{file_task_media, upload_chunks::MAX_UPLOAD_WRITE_BYTES},
     peers::managed_resources::PeerRoute,
+    transfers::Pending,
 };
+use plain_rs::features::transfers::Direction;
 use std::{path::Path, sync::Arc};
 use tokio::{fs, io::AsyncReadExt, sync::mpsc};
 
@@ -106,7 +108,9 @@ async fn transfer(
             .rsplit_once('/')
             .ok_or_else(|| anyhow!("Invalid destination path"))?;
         let dir = if dir.is_empty() { "/" } else { dir };
-        let saved = send_file(state, route, file, dir, name, overwrite).await?;
+        let pending = Pending::new(state, Direction::Sent, &route.peer.id, name);
+        let (saved, size) = send_file(state, route, file, dir, name, overwrite).await?;
+        pending.complete(size);
         if moving {
             targets.push(remote_path(dir, Path::new(&saved))?);
         }
@@ -140,7 +144,7 @@ async fn send_file(
     dir: &str,
     name: &str,
     overwrite: bool,
-) -> Result<String> {
+) -> Result<(String, u64)> {
     let mut file = fs::File::open(source).await?;
     let size = file.metadata().await?.len();
     let metadata = json!({"dir":dir,"replace":overwrite,"size":size}).to_string();
@@ -180,7 +184,7 @@ async fn send_file(
         !saved.is_empty() && !saved.contains(['/', '\\']) && !matches!(saved.as_str(), "." | ".."),
         "Invalid upload receipt"
     );
-    Ok(saved)
+    Ok((saved, size))
 }
 
 async fn verify(state: &ServerState, route: &PeerRoute, file: &str, target: &str) -> Result<()> {

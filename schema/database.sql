@@ -425,6 +425,21 @@ CREATE TABLE IF NOT EXISTS tag_relations (
 
 CREATE INDEX IF NOT EXISTS idx_tag_relations_target_key_tag_id ON tag_relations(target_key,tag_id);
 
+CREATE TABLE IF NOT EXISTS transfers (
+    id TEXT NOT NULL PRIMARY KEY CHECK(length(id)>0),
+    direction TEXT NOT NULL CHECK(direction IN ('SENT','RECEIVED')),
+    device_id TEXT NOT NULL,
+    device_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    file_count INTEGER NOT NULL CHECK(file_count>=0),
+    failed_count INTEGER NOT NULL CHECK(failed_count>=0),
+    size_bytes INTEGER NOT NULL CHECK(size_bytes>=0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_transfers_updated_at ON transfers(updated_at);
+
 CREATE TABLE IF NOT EXISTS trashed_sms (
     message_id TEXT NOT NULL CHECK(length(message_id)>0),
     is_mms INTEGER NOT NULL CHECK(is_mms IN (0,1)),

@@ -9,6 +9,7 @@ use plain_rs::features::services::files::content;
 use plain_rs::features::services::files::content::Content;
 use plain_rs::features::services::files::content::Options;
 use plain_rs::features::services::files::links;
+use plain_rs::features::services::transfers;
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,7 +38,14 @@ pub(crate) async fn get(State(state): State<ServerState>, request: Request) -> R
         Ok(managed) => managed,
         Err(status) => return status.into_response(),
     };
-    super::managed_proxy::mark_forwarded(serve(state, parameters, request.headers).await, managed)
+    let device = (parameters.action == content::Action::Download)
+        .then(|| super::managed_proxy::caller_id(&request.headers))
+        .and_then(|client| transfers::link_device(&state, &parameters.id, client));
+    let response = serve(state.clone(), parameters, request.headers).await;
+    super::managed_proxy::mark_forwarded(
+        super::transfer_log::track(&state, response, device),
+        managed,
+    )
 }
 
 pub(crate) async fn native_preview(
